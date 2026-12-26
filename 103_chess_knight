@@ -1,0 +1,129 @@
+import { Application } from 'pixi.js';
+import {
+  Container3D,
+  CubeGeometry,
+  CylinderGeometry,
+  ConeGeometry,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  PlaneGeometry,
+  TorusGeometry,
+  View3D,
+} from '@pixi/3d';
+import { OrbitCamera } from '@pixi/3d/extras';
+
+async function init() {
+  // 1. Initialize PixiJS Application (prefers WebGPU, falls back to WebGL2)
+  const app = new Application();
+  await app.init({
+    preference: 'webgpu',
+    background: '#1a1a2e',
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // 2. Create the 3D View with ambient sky/ground lighting and shadows
+  const view3d = new View3D({
+    autoResize: true,
+    shadowQuality: 'high',
+    environment: {
+      skyColor: 0xdbe6ff,
+      groundColor: 0x2b2538,
+      intensity: 0.7,
+    },
+  });
+  app.stage.addChild(view3d);
+
+  // 3. Add a Directional Light (Sun)
+  const sun = new DirectionalLight({ intensity: 2.5 });
+  sun.position.set(3, 5, 4);
+  sun.castShadow = true;
+  view3d.root.addChild(sun);
+
+  // 4. Add a Chessboard Floor Tile
+  const floor = new Mesh3D({
+    geometry: new PlaneGeometry({ width: 4, height: 4 }),
+    material: new Material3D({ baseColor: 0x33384d, roughness: 0.8 }),
+    castShadow: false,
+  });
+  floor.rotation.x = -Math.PI / 2;
+  view3d.root.addChild(floor);
+
+  // 5. Build the Chess Knight from 3D Primitives
+  const knight = new Container3D();
+  const pieceMaterial = new Material3D({
+    baseColor: 0xf4f1ea,
+    roughness: 0.35,
+    metallic: 0.1,
+  });
+
+  // Base pedestal
+  const base = new Mesh3D({
+    geometry: new CylinderGeometry({ radiusTop: 0.42, radiusBottom: 0.5, height: 0.18 }),
+    material: pieceMaterial,
+  });
+  base.position.y = 0.09;
+  knight.addChild(base);
+
+  // Collar ring
+  const collar = new Mesh3D({
+    geometry: new TorusGeometry({ radius: 0.34, tube: 0.06 }),
+    material: pieceMaterial,
+  });
+  collar.position.y = 0.2;
+  knight.addChild(collar);
+
+  // Lower torso / chest
+  const body = new Mesh3D({
+    geometry: new CylinderGeometry({ radiusTop: 0.26, radiusBottom: 0.36, height: 0.45 }),
+    material: pieceMaterial,
+  });
+  body.position.y = 0.42;
+  knight.addChild(body);
+
+  // Arched neck
+  const neck = new Mesh3D({
+    geometry: new CubeGeometry({ width: 0.34, height: 0.55, depth: 0.42 }),
+    material: pieceMaterial,
+  });
+  neck.position.set(0, 0.78, 0.04);
+  neck.rotation.x = -0.25;
+  knight.addChild(neck);
+
+  // Snout / Head
+  const head = new Mesh3D({
+    geometry: new CubeGeometry({ width: 0.3, height: 0.26, depth: 0.52 }),
+    material: pieceMaterial,
+  });
+  head.position.set(0, 1.02, 0.22);
+  head.rotation.x = 0.35;
+  knight.addChild(head);
+
+  // Left & Right Ears
+  const earGeo = new ConeGeometry({ radius: 0.06, height: 0.18 });
+  const leftEar = new Mesh3D({ geometry: earGeo, material: pieceMaterial });
+  leftEar.position.set(-0.09, 1.22, 0.02);
+  leftEar.rotation.x = -0.15;
+
+  const rightEar = new Mesh3D({ geometry: earGeo, material: pieceMaterial });
+  rightEar.position.set(0.09, 1.22, 0.02);
+  rightEar.rotation.x = -0.15;
+
+  knight.addChild(leftEar, rightEar);
+  view3d.root.addChild(knight);
+
+  // 6. Position Camera & Enable Mouse/Touch Orbiting
+  view3d.camera.position.set(0, 1.8, 3.2);
+  view3d.camera.lookAt(0, 0.65, 0);
+  const orbit = new OrbitCamera({ view: view3d });
+  orbit.target.set(0, 0.65, 0);
+
+  // 7. Gentle Idle Rotation
+  app.ticker.add((time) => {
+    knight.rotation.y += 0.008 * time.deltaTime;
+  });
+}
+
+init();
