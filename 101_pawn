@@ -1,0 +1,119 @@
+import { Application } from 'pixi.js';
+import {
+  Container3D,
+  CylinderGeometry,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  PlaneGeometry,
+  SphereGeometry,
+  TorusGeometry,
+  View3D,
+} from '@pixi/3d';
+import { OrbitCamera } from '@pixi/3d/extras';
+
+function createChessPawn(color: number): Container3D {
+  const pawn = new Container3D();
+
+  // Shared PBR material for a polished wood/ivory finish
+  const material = new Material3D({
+    baseColor: color,
+    roughness: 0.35,
+    metallic: 0.05,
+  });
+
+  // 1. Wide Base
+  const base = new Mesh3D({
+    geometry: new CylinderGeometry({ radiusTop: 0.55, radiusBottom: 0.65, height: 0.22 }),
+    material,
+  });
+  base.position.y = 0.11;
+
+  // 2. Lower Plinth / Lip
+  const plinth = new Mesh3D({
+    geometry: new CylinderGeometry({ radiusTop: 0.42, radiusBottom: 0.52, height: 0.18 }),
+    material,
+  });
+  plinth.position.y = 0.31;
+
+  // 3. Tapered Body (Stem)
+  const body = new Mesh3D({
+    geometry: new CylinderGeometry({ radiusTop: 0.22, radiusBottom: 0.40, height: 0.85 }),
+    material,
+  });
+  body.position.y = 0.82;
+
+  // 4. Collar Ring (TorusGeometry lies flat in the XZ plane by default)
+  const collar = new Mesh3D({
+    geometry: new TorusGeometry({ radius: 0.28, tube: 0.06 }),
+    material,
+  });
+  collar.position.y = 1.26;
+
+  // 5. Spherical Head
+  const head = new Mesh3D({
+    geometry: new SphereGeometry({ radius: 0.34 }),
+    material,
+  });
+  head.position.y = 1.60;
+
+  pawn.addChild(base, plinth, body, collar, head);
+  return pawn;
+}
+
+async function init() {
+  // Initialize PixiJS (prefers WebGPU, falls back to WebGL2)
+  const app = new Application();
+  await app.init({
+    preference: 'webgpu',
+    background: '#1a1a2e',
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // Create the 3D view with ambient environment lighting
+  const view3d = new View3D({
+    autoResize: true,
+    environment: {
+      skyColor: 0xdce6ff,
+      groundColor: 0x2b2638,
+    },
+  });
+  app.stage.addChild(view3d);
+
+  // Add a ground plane to catch shadows
+  const floor = new Mesh3D({
+    geometry: new PlaneGeometry({ width: 8, height: 8 }),
+    material: new Material3D({ baseColor: 0x3b4252, roughness: 0.85 }),
+    castShadow: false,
+  });
+  floor.rotation.x = -Math.PI / 2;
+  view3d.root.addChild(floor);
+
+  // Add a White Pawn and a Dark Pawn
+  const whitePawn = createChessPawn(0xf0ece1);
+  whitePawn.position.set(-0.9, 0, 0);
+
+  const blackPawn = createChessPawn(0x282c34);
+  blackPawn.position.set(0.9, 0, 0);
+
+  view3d.root.addChild(whitePawn, blackPawn);
+
+  // Add directional lighting with shadows enabled
+  const sun = new DirectionalLight({ color: 0xfff8eb, intensity: 3 });
+  sun.position.set(-3, 6, 4);
+  sun.lookAt({ x: 0, y: 0.8, z: 0 });
+  sun.castShadow = true;
+  view3d.root.addChild(sun);
+
+  // Set up camera and interactive orbit controls
+  view3d.camera.position.set(0, 2.2, 4.5);
+  new OrbitCamera({
+    view: view3d,
+    target: { x: 0, y: 0.9, z: 0 },
+    enableDamping: true,
+  });
+}
+
+init();
