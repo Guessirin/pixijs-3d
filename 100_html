@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PixiJS 3D Chess Pawn</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #1a1b26; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://jsdelivr.net",
+        "@pixi/3d": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+  import { Application } from 'pixi.js';
+  import {
+    View3D,
+    Mesh3D,
+    Geometry3D,
+    Material3D,
+    DirectionalLight,
+    OrbitCamera
+  } from '@pixi/3d';
+
+  // Helper: Generate a 3D lathe geometry by revolving a 2D [radius, y] profile around the Y-axis
+  function createLatheGeometry(profile, segments = 48) {
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+
+    // Compute 2D profile normals for smooth lighting
+    const profileNormals = profile.map((_, i) => {
+      const prev = profile[Math.max(0, i - 1)];
+      const next = profile[Math.min(profile.length - 1, i + 1)];
+      const dr = next[0] - prev[0];
+      const dy = next[1] - prev[1];
+      const len = Math.hypot(dr, dy) || 1;
+      return [dy / len, -dr / len];
+    });
+
+    for (let i = 0; i < profile.length; i++) {
+      const [r, y] = profile[i];
+      const [nr, ny] = profileNormals[i];
+      const v = i / (profile.length - 1);
+
+      for (let j = 0; j <= segments; j++) {
+        const u = j / segments;
+        const theta = u * Math.PI * 2;
+        const sin = Math.sin(theta);
+        const cos = Math.cos(theta);
+
+        positions.push(r * cos, y, r * sin);
+        normals.push(nr * cos, ny, nr * sin);
+        uvs.push(u, v);
+      }
+    }
+
+    const row = segments + 1;
+    for (let i = 0; i < profile.length - 1; i++) {
+      for (let j = 0; j < segments; j++) {
+        const a = i * row + j;
+        const b = a + 1;
+        const c = (i + 1) * row + j;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    return new Geometry3D({
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      uvs: new Float32Array(uvs),
+      indices: new Uint16Array(indices)
+    });
+  }
+
+  (async () => {
+    const app = new Application();
+    await app.init({ resizeTo: window, antialias: true, backgroundColor: 0x1a1b26 });
+    document.body.appendChild(app.canvas);
+
+    // Set up 3D view with soft ambient environment lighting
+    const view = new View3D({
+      autoResize: true,
+      environment: { skyColor: 0xffffff, groundColor: 0x3b4261, intensity: 0.8 }
+    });
+    app.stage.addChild(view);
+
+    // 2D Chess Pawn Silhouette: [radius, height] from bottom to top
+    const pawnProfile = [
+      [0.00, 0.00], // Bottom center
+      [0.55, 0.00], // Base outer edge
+      [0.55, 0.12], // Base rim
+      [0.48, 0.18], // Lower bevel
+      [0.44, 0.28], // Base step
+      [0.32, 0.36], // Lower stem transition
+      [0.24, 0.65], // Tapered stem
+      [0.18, 1.05], // Upper stem
+      [0.34, 1.12], // Collar lower
+      [0.34, 1.18], // Collar rim
+      [0.20, 1.24], // Neck
+      [0.31, 1.38], // Head lower curve
+      [0.33, 1.50], // Head equator
+      [0.26, 1.63], // Head upper curve
+      [0.13, 1.71], // Crown
+      [0.00, 1.74]  // Top center
+    ];
+
+    // Create Pawn Mesh with a glossy ivory PBR material
+    const pawnGeometry = createLatheGeometry(pawnProfile, 48);
+    const pawnMaterial = new Material3D({
+      baseColor: 0xf4efe6,
+      roughness: 0.25,
+      metallic: 0.05
+    });
+
+    const pawn = new Mesh3D({ geometry: pawnGeometry, material: pawnMaterial });
+    view.root.addChild(pawn);
+
+    // Add Key and Rim Directional Lights
+    const keyLight = new DirectionalLight({ intensity: 2.5, color: 0xfff5e4 });
+    keyLight.position.set(3, 5, 4);
+    keyLight.lookAt({ x: 0, y: 0.8, z: 0 });
+
+    const rimLight = new DirectionalLight({ intensity: 1.2, color: 0x7aa2f7 });
+    rimLight.position.set(-4, 3, -3);
+    rimLight.lookAt({ x: 0, y: 0.8, z: 0 });
+
+    view.root.addChild(keyLight, rimLight);
+
+    // Add Interactive Orbit Camera
+    const camera = new OrbitCamera({ target: { x: 0, y: 0.85, z: 0 }, distance: 3.8 });
+    view.camera = camera;
+
+    // Gentle idle rotation
+    app.ticker.add((ticker) => {
+      pawn.rotation.y += 0.008 * ticker.deltaTime;
+    });
+  })();
+</script>
+</body>
+</html>
