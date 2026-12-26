@@ -1,0 +1,71 @@
+import { Application } from 'pixi.js';
+import {
+  View3D,
+  Mesh3D,
+  TorusGeometry,
+  Material3D,
+  DirectionalLight,
+} from '@pixi/3d';
+import { OrbitCamera } from '@pixi/3d/extras';
+
+async function init() {
+  // 1. Initialize the PixiJS v8 Application (prefers WebGPU, falls back to WebGL2)
+  const app = new Application();
+  await app.init({
+    preference: 'webgpu',
+    background: 0x1a1a2e,
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // 2. Create the 3D viewport and add it to the 2D stage
+  const view3d = new View3D({
+    autoResize: true,
+    environment: {
+      skyColor: 0xc9d6ff,
+      groundColor: 0x3a2f45,
+    },
+  });
+  app.stage.addChild(view3d);
+
+  // 3. Create the Torus mesh
+  const torus = new Mesh3D({
+    geometry: new TorusGeometry({
+      radius: 1.2,          // Distance from center of torus to center of tube
+      tube: 0.4,            // Radius of the tube cross-section
+      radialSegments: 24,   // Smoothness around the tube cross-section
+      tubularSegments: 64,  // Smoothness around the main ring
+      arc: Math.PI * 2,     // Full ring (use Math.PI for a half-ring/arch)
+    }),
+    material: new Material3D({
+      baseColor: 0xe72264,
+      roughness: 0.35,
+      metallic: 0.1,
+    }),
+  });
+  // Tilt slightly so the hole is clearly visible from the starting angle
+  torus.rotation.x = Math.PI / 5;
+  view3d.root.addChild(torus);
+
+  // 4. Add a directional light
+  const sun = new DirectionalLight({ color: 0xfff4e0, intensity: 3 });
+  sun.position.set(-3, 5, 4);
+  sun.lookAt(torus.position);
+  view3d.root.addChild(sun);
+
+  // 5. Position the camera and enable mouse/touch orbit controls
+  view3d.camera.position.set(0, 1.5, 4.5);
+  new OrbitCamera({
+    view: view3d,
+    target: torus.position,
+    enableDamping: true,
+  });
+
+  // 6. Animate the torus on each frame
+  app.ticker.add((ticker) => {
+    torus.rotation.y += 0.01 * ticker.deltaTime;
+  });
+}
+
+init();
