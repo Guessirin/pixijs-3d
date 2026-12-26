@@ -1,0 +1,100 @@
+import { Application } from 'pixi.js';
+import {
+  Container3D,
+  CubeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  SphereGeometry,
+  TorusGeometry,
+  View3D,
+} from '@pixi/3d';
+import { OrbitCamera } from '@pixi/3d/extras';
+
+async function init() {
+  // 1. Initialize PixiJS Application (prefers WebGPU, falls back to WebGL2)
+  const app = new Application();
+  await app.init({
+    preference: 'webgpu',
+    background: 0x1e1e2e,
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // 2. Create the 3D View and add it to the 2D stage
+  const view3d = new View3D({
+    autoResize: true,
+    environment: {
+      skyColor: 0xdbeafe,
+      groundColor: 0x334155,
+    },
+  });
+  app.stage.addChild(view3d);
+
+  // 3. Add directional lighting
+  const sun = new DirectionalLight({ intensity: 3 });
+  sun.position.set(4, 8, 5);
+  sun.lookAt(0, 1.5, 0);
+  view3d.root.addChild(sun);
+
+  // 4. Create the Chess King material (glossy ivory/white finish)
+  const kingMaterial = new Material3D({
+    baseColor: 0xf8fafc,
+    roughness: 0.25,
+    metallic: 0.05,
+  });
+
+  // 5. Assemble the Chess King from primitives
+  const king = new Container3D();
+
+  const addPart = (geometry: any, y: number, scaleX = 1, scaleY = 1, scaleZ = 1) => {
+    const mesh = new Mesh3D({ geometry, material: kingMaterial });
+    mesh.position.y = y;
+    mesh.scale.set(scaleX, scaleY, scaleZ);
+    king.addChild(mesh);
+    return mesh;
+  };
+
+  // Base pedestal
+  addPart(new CylinderGeometry({ radiusTop: 0.65, radiusBottom: 0.72, height: 0.22 }), 0.11);
+  addPart(new TorusGeometry({ radius: 0.62, tube: 0.08 }), 0.24);
+  addPart(new CylinderGeometry({ radiusTop: 0.45, radiusBottom: 0.60, height: 0.25 }), 0.36);
+
+  // Main tapered body (stem)
+  addPart(new CylinderGeometry({ radiusTop: 0.26, radiusBottom: 0.45, height: 1.35 }), 1.15);
+
+  // Collar rings (neck)
+  addPart(new TorusGeometry({ radius: 0.36, tube: 0.06 }), 1.85);
+  addPart(new CylinderGeometry({ radiusTop: 0.38, radiusBottom: 0.32, height: 0.14 }), 1.94);
+  addPart(new TorusGeometry({ radius: 0.32, tube: 0.05 }), 2.02);
+
+  // Flared crown
+  addPart(new CylinderGeometry({ radiusTop: 0.46, radiusBottom: 0.28, height: 0.45 }), 2.26);
+  addPart(new TorusGeometry({ radius: 0.44, tube: 0.05 }), 2.48);
+
+  // Crown dome
+  addPart(new SphereGeometry({ radius: 0.36 }), 2.52, 1, 0.55, 1);
+
+  // Finial (Cross)
+  addPart(new SphereGeometry({ radius: 0.10 }), 2.76);
+  // Vertical bar of the cross
+  addPart(new CubeGeometry({ width: 0.11, height: 0.42, depth: 0.11 }), 3.02);
+  // Horizontal bar of the cross
+  addPart(new CubeGeometry({ width: 0.34, height: 0.11, depth: 0.11 }), 3.06);
+
+  view3d.root.addChild(king);
+
+  // 6. Set up interactive Orbit Camera
+  const controls = new OrbitCamera(view3d.camera, app.canvas);
+  controls.target.set(0, 1.6, 0);
+  view3d.camera.position.set(0, 2.5, 5.5);
+
+  app.ticker.add(() => {
+    controls.update();
+    king.rotation.y += 0.005; // Gentle showcase spin
+  });
+}
+
+init();
