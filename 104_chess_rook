@@ -1,0 +1,150 @@
+import { Application } from 'pixi.js';
+import {
+  Container3D,
+  CubeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  TorusGeometry,
+  View3D,
+} from '@pixi/3d';
+
+async function init() {
+  const app = new Application();
+  await app.init({
+    backgroundColor: 0x1e222a,
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  const view = new View3D({
+    width: app.screen.width,
+    height: app.screen.height,
+  });
+  app.stage.addChild(view);
+
+  // Shared PBR material for a polished stone/ivory look
+  const rookMaterial = new Material3D({
+    baseColor: 0xf4efe6,
+    roughness: 0.35,
+    metallic: 0.05,
+  });
+
+  // Group all rook parts into a single Container3D
+  const rook = new Container3D();
+
+  // 1. Base plinth
+  const baseBottom = new Mesh3D({
+    geometry: new CylinderGeometry({
+      radiusTop: 0.65,
+      radiusBottom: 0.7,
+      height: 0.22,
+      radialSegments: 32,
+    }),
+    material: rookMaterial,
+  });
+  baseBottom.position.y = 0.11;
+
+  // 2. Base molding ring
+  const baseRing = new Mesh3D({
+    geometry: new TorusGeometry({
+      radius: 0.54,
+      tube: 0.08,
+      radialSegments: 16,
+      tubularSegments: 32,
+    }),
+    material: rookMaterial,
+  });
+  baseRing.rotation.x = Math.PI / 2;
+  baseRing.position.y = 0.25;
+
+  // 3. Tapered main shaft
+  const shaft = new Mesh3D({
+    geometry: new CylinderGeometry({
+      radiusTop: 0.36,
+      radiusBottom: 0.5,
+      height: 1.25,
+      radialSegments: 32,
+    }),
+    material: rookMaterial,
+  });
+  shaft.position.y = 0.9;
+
+  // 4. Neck collar
+  const collar = new Mesh3D({
+    geometry: new TorusGeometry({
+      radius: 0.4,
+      tube: 0.06,
+      radialSegments: 16,
+      tubularSegments: 32,
+    }),
+    material: rookMaterial,
+  });
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 1.54;
+
+  // 5. Turret head (crown)
+  const turret = new Mesh3D({
+    geometry: new CylinderGeometry({
+      radiusTop: 0.52,
+      radiusBottom: 0.44,
+      height: 0.32,
+      radialSegments: 32,
+    }),
+    material: rookMaterial,
+  });
+  turret.position.y = 1.72;
+
+  rook.addChild(baseBottom, baseRing, shaft, collar, turret);
+
+  // 6. Battlements (6 merlons arranged in a circle on top of the turret)
+  const merlonCount = 6;
+  const merlonRadius = 0.43;
+  const merlonGeo = new CubeGeometry({
+    width: 0.22,
+    height: 0.18,
+    depth: 0.14,
+  });
+
+  for (let i = 0; i < merlonCount; i++) {
+    const angle = (i / merlonCount) * Math.PI * 2;
+    const merlon = new Mesh3D({
+      geometry: merlonGeo,
+      material: rookMaterial,
+    });
+
+    merlon.position.set(
+      Math.cos(angle) * merlonRadius,
+      1.96,
+      Math.sin(angle) * merlonRadius
+    );
+    // Rotate each merlon to face outward from the center
+    merlon.rotation.y = -angle + Math.PI / 2;
+    rook.addChild(merlon);
+  }
+
+  view.root.addChild(rook);
+
+  // Lighting and Camera
+  const keyLight = new DirectionalLight({ intensity: 3.0 });
+  keyLight.position.set(3, 5, 4);
+  keyLight.lookAt(0, 1, 0);
+
+  const fillLight = new DirectionalLight({ intensity: 1.0, color: 0x9bb8ff });
+  fillLight.position.set(-4, 2, -3);
+  fillLight.lookAt(0, 1, 0);
+
+  view.root.addChild(keyLight, fillLight);
+
+  view.camera.position.set(0, 2.2, 4.2);
+  view.camera.lookAt(0, 1.0, 0);
+
+  // Rotate the rook smoothly
+  app.ticker.add((ticker) => {
+    rook.rotation.y += (ticker.deltaMS / 1000) * 0.8;
+  });
+}
+
+init();
