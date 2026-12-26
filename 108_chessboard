@@ -1,0 +1,97 @@
+import { Application } from 'pixi.js';
+import {
+  BoxGeometry,
+  Container3D,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  OrbitCamera,
+  View3D,
+} from '@pixi/3d';
+
+(async () => {
+  // 1. Initialize PixiJS Application (supports WebGPU / WebGL2)
+  const app = new Application();
+  await app.init({
+    resizeTo: window,
+    backgroundColor: 0x1a1d24,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // 2. Set up the 3D view and orbit camera
+  const view3d = new View3D({ anchor: 0.5 });
+  view3d.position.set(app.screen.width / 2, app.screen.height / 2);
+  view3d.setSize(app.screen.width, app.screen.height);
+  app.stage.addChild(view3d);
+
+  const camera = new OrbitCamera({
+    target: { x: 0, y: 0, z: 0 },
+    distance: 12,
+    pitch: 45,
+    yaw: 35,
+  });
+  view3d.camera = camera;
+
+  // 3. Add lighting and environment
+  const sun = new DirectionalLight({ color: 0xfff4e0, intensity: 3 });
+  sun.position.set(-5, 10, 5);
+  sun.lookAt({ x: 0, y: 0, z: 0 });
+  view3d.root.addChild(sun);
+
+  view3d.environment = {
+    skyColor: 0xc9d6ff,
+    groundColor: 0x3a2f45,
+    intensity: 0.6,
+  };
+
+  // 4. Create shared geometry and materials for automatic batching
+  const tileSize = 1;
+  const tileHeight = 0.2;
+  const squareGeometry = new BoxGeometry({
+    width: tileSize,
+    height: tileHeight,
+    depth: tileSize,
+  });
+
+  const lightMaterial = new Material3D({ baseColor: 0xf0d9b5, roughness: 0.5 });
+  const darkMaterial = new Material3D({ baseColor: 0xb58863, roughness: 0.5 });
+  const frameMaterial = new Material3D({ baseColor: 0x4a2e1b, roughness: 0.7 });
+
+  // 5. Build the 8x8 chessboard
+  const board = new Container3D();
+  const offset = (8 * tileSize) / 2 - tileSize / 2;
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const isLight = (row + col) % 2 === 0;
+      const square = new Mesh3D({
+        geometry: squareGeometry,
+        material: isLight ? lightMaterial : darkMaterial,
+      });
+
+      square.position.set(
+        col * tileSize - offset,
+        0,
+        row * tileSize - offset
+      );
+      board.addChild(square);
+    }
+  }
+
+  // Optional wooden border frame underneath the squares
+  const border = new Mesh3D({
+    geometry: new BoxGeometry({ width: 8.6, height: 0.18, depth: 8.6 }),
+    material: frameMaterial,
+  });
+  border.position.y = -0.05;
+  board.addChild(border);
+
+  view3d.root.addChild(board);
+
+  // Handle window resizing
+  window.addEventListener('resize', () => {
+    view3d.position.set(app.screen.width / 2, app.screen.height / 2);
+    view3d.setSize(app.screen.width, app.screen.height);
+  });
+})();
