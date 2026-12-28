@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>body { margin: 0; overflow: hidden; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://esm.sh",
+        "@pixi/3d": "https://esm.sh",
+        "@pixi/3d/extras": "https://esm.sh"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import { Application } from 'pixi.js';
+    import { View3D, Mesh3D, CubeGeometry, Material3D, DirectionalLight } from '@pixi/3d';
+    import { OrbitCamera } from '@pixi/3d/extras';
+
+    const app = new Application();
+    await app.init({ preference: 'webgpu', background: '#101820', resizeTo: window });
+    document.body.appendChild(app.canvas);
+
+    const view = new View3D({ autoResize: true });
+    app.stage.addChild(view);
+
+    const box = new Mesh3D({
+      geometry: new CubeGeometry(),
+      material: new Material3D({ baseColor: 0x00a8ff }),
+    });
+    const light = new DirectionalLight({ intensity: 2.5 });
+    light.position.set(2, 4, 3);
+    light.lookAt(box.position);
+
+    view.root.addChild(box, light);
+    view.camera.position.set(0, 1.5, 4);
+    new OrbitCamera(view.camera, { target: box.position });
+  </script>
+</body>
+</html>
