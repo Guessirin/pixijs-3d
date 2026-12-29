@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PixiJS 3D WebGPU Example</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #1a1a2e;
+    }
+    #badge {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      padding: 6px 12px;
+      background: rgba(0, 0, 0, 0.6);
+      color: #fff;
+      font-family: system-ui, sans-serif;
+      font-size: 13px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+  </style>
+  <!-- Import map resolves ES modules directly from a CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://esm.sh",
+        "@pixi/3d": "https://esm.sh",
+        "@pixi/3d/extras": "https://esm.sh"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="badge">Initializing...</div>
+
+  <script type="module">
+    import { Application, RendererType } from 'pixi.js';
+    import {
+      View3D,
+      Mesh3D,
+      CubeGeometry,
+      PlaneGeometry,
+      Material3D,
+      DirectionalLight
+    } from '@pixi/3d';
+    import { OrbitCamera } from '@pixi/3d/extras';
+
+    async function init() {
+      // 1. Check for 'indirect-first-instance' WebGPU support required by @pixi/3d
+      const adapter = await navigator.gpu?.requestAdapter();
+      const supportsWebGPU = adapter?.features.has('indirect-first-instance');
+
+      // 2. Initialize PixiJS with WebGPU preference (falls back to WebGL2 if unsupported)
+      const app = new Application();
+      await app.init({
+        preference: supportsWebGPU ? 'webgpu' : 'webgl',
+        resizeTo: window,
+        background: 0x1a1a2e,
+        antialias: true,
+        resolution: Math.min(window.devicePixelRatio, 2),
+        autoDensity: true,
+      });
+      document.body.appendChild(app.canvas);
+
+      // Display active GPU backend
+      const badge = document.getElementById('badge');
+      badge.textContent = `Renderer: ${
+        app.renderer.type === RendererType.WEBGPU ? 'WebGPU' : 'WebGL2 (Fallback)'
+      } — Drag to orbit`;
+
+      // 3. Create a 3D viewport and add it to the 2D stage
+      const view3d = new View3D({
+        autoResize: true,
+        environment: {
+          skyColor: 0xc9d6ff,
+          groundColor: 0x3a2f45,
+        },
+      });
+      app.stage.addChild(view3d);
+
+      // 4. Add a lit cube and a floor plane
+      const cube = new Mesh3D({
+        geometry: new CubeGeometry(),
+        material: new Material3D({ baseColor: 0xe72264 }),
+        castShadow: true,
+      });
+      cube.position.y = 0.5;
+
+      const floor = new Mesh3D({
+        geometry: new PlaneGeometry({ width: 6, height: 6 }),
+        material: new Material3D({ baseColor: 0x8a8fa8 }),
+        castShadow: false,
+      });
+      floor.rotation.x = -Math.PI / 2;
+
+      // 5. Add a directional sun light with shadows enabled
+      const sun = new DirectionalLight({ intensity: 3 });
+      sun.position.set(-3, 5, 2);
+      sun.castShadow = true;
+      sun.lookAt(cube.position);
+
+      view3d.root.addChild(cube, floor, sun);
+
+      // 6. Set up an interactive orbit camera
+      const controls = new OrbitCamera({
+        camera: view3d.camera,
+        domElement: app.canvas,
+        target: [0, 0.5, 0],
+        distance: 4.5,
+      });
+
+      // 7. Rotate the cube on every frame
+      app.ticker.add((ticker) => {
+        cube.rotation.y += 0.015 * ticker.deltaTime;
+        controls.update?.();
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
