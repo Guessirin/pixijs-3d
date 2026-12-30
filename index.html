@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PixiJS 3D WebGPU</title>
+  <style>body { margin: 0; overflow: hidden; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "pixi.js": "https://jsdelivr.net",
+      "@pixi/3d": "https://jsdelivr.net",
+      "@pixi/3d/extras": "https://jsdelivr.net"
+    }
+  }
+  </script>
+</head>
+<body>
+<script type="module">
+  import { Application, RendererType, Text } from 'pixi.js';
+  import { View3D, Mesh3D, CubeGeometry, Material3D, DirectionalLight } from '@pixi/3d';
+  import { OrbitCamera } from '@pixi/3d/extras';
+
+  const app = new Application();
+  const gpu = await navigator.gpu?.requestAdapter();
+  const canWebGPU = Boolean(gpu?.features.has('indirect-first-instance'));
+
+  await app.init({
+    preference: canWebGPU ? 'webgpu' : 'webgl',
+    resizeTo: window,
+    antialias: true,
+    background: 0x101820,
+  });
+  document.body.appendChild(app.canvas);
+
+  const scene = new View3D({ autoResize: true, environment: { skyColor: 0xddeeff, groundColor: 0x222233 } });
+  app.stage.addChild(scene);
+
+  const box = new Mesh3D({
+    geometry: new CubeGeometry(),
+    material: new Material3D({ baseColor: 0x38bdf8 }),
+  });
+  const keyLight = new DirectionalLight({ intensity: 3 });
+  keyLight.position.set(3, 5, 4);
+  keyLight.lookAt(box.position);
+  scene.root.addChild(box, keyLight);
+
+  scene.camera.position.set(0, 1.5, 4);
+  new OrbitCamera({ view: scene });
+
+  const mode = app.renderer.type === RendererType.WEBGPU ? 'WebGPU' : 'WebGL2';
+  const badge = new Text({ text: `Active GPU: ${mode}`, style: { fill: 0xffffff, fontSize: 16 } });
+  badge.position.set(16, 16);
+  app.stage.addChild(badge);
+
+  app.ticker.add((t) => {
+    box.rotation.y += 0.01 * t.deltaTime;
+  });
+</script>
+</body>
+</html>
