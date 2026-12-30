@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PixiJS 3D WebGPU Example</title>
+  <style>body { margin: 0; overflow: hidden; }</style>
+</head>
+<body>
+  <script type="importmap">
+    {
+      "imports": {
+        "pixi.js": "https://esm.sh",
+        "@pixi/3d": "https://esm.sh"
+      }
+    }
+  </script>
+  <script type="module">
+    import { Application } from 'pixi.js';
+    import { View3D, Mesh3D, CubeGeometry, Material3D, DirectionalLight } from '@pixi/3d';
+
+    const app = new Application();
+    await app.init({
+      preference: 'webgpu', // Request WebGPU with WebGL2 fallback
+      resizeTo: window,
+      background: 0x1a1a2e,
+      antialias: true
+    });
+    document.body.appendChild(app.canvas);
+
+    // Create 3D view and add to Pixi stage
+    const view3d = new View3D({ autoResize: true });
+    app.stage.addChild(view3d);
+
+    const light = new DirectionalLight({ intensity: 2 });
+    light.position.set(2, 4, 3);
+    view3d.addChild(light);
+
+    const cube = new Mesh3D({
+      geometry: new CubeGeometry(),
+      material: new Material3D({ baseColor: 0x00d2ff })
+    });
+    view3d.addChild(cube);
+
+    app.ticker.add((ticker) => {
+      cube.rotation.x += 0.01 * ticker.deltaTime;
+      cube.rotation.y += 0.01 * ticker.deltaTime;
+    });
+  </script>
+</body>
+</html>
