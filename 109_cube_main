@@ -1,0 +1,62 @@
+import {
+  CubeGeometry,
+  DirectionalLight,
+  Material3D,
+  Mesh3D,
+  View3D,
+} from '@pixi/3d';
+import { OrbitCamera } from '@pixi/3d/extras';
+import { Application } from 'pixi.js';
+
+async function init() {
+  // 1. Initialize the PixiJS Application (automatically picks WebGPU or WebGL2)
+  const app = new Application();
+  await app.init({
+    background: '#1099bb',
+    resizeTo: window,
+    antialias: true,
+  });
+  document.body.appendChild(app.canvas);
+
+  // 2. Create a 3D viewport with soft sky/ground environment lighting
+  const view = new View3D({
+    autoResize: true,
+    environment: {
+      skyColor: 0xc9d6ff,
+      groundColor: 0x3a2f45,
+    },
+  });
+  app.stage.addChild(view);
+
+  // 3. Create the cube mesh with geometry and a PBR material
+  const cube = new Mesh3D({
+    geometry: new CubeGeometry({ width: 1, height: 1, depth: 1 }),
+    material: new Material3D({ baseColor: 0xe72264, roughness: 0.5 }),
+  });
+
+  // 4. Add a directional light so the cube's faces have shading
+  const sun = new DirectionalLight({ intensity: 3 });
+  sun.position.set(-3, 5, 2);
+  sun.lookAt(cube.position);
+
+  view.root.addChild(cube, sun);
+
+  // 5. Position the camera and optionally add orbit controls
+  view.camera.position.set(0, 1.6, 3);
+  view.camera.lookAt(cube.position);
+
+  new OrbitCamera({
+    view,
+    target: { x: 0, y: 0, z: 0 },
+    enableDamping: true,
+  });
+
+  // 6. Animate the cube on the PixiJS ticker
+  app.ticker.add((ticker) => {
+    const deltaSeconds = ticker.deltaMS / 1000;
+    cube.rotation.y += 0.8 * deltaSeconds;
+    cube.rotation.x += 0.4 * deltaSeconds;
+  });
+}
+
+init();
